@@ -1,336 +1,242 @@
-
-import React, { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import React, { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { CalendarDays, Camera, Heart, Link as LinkIcon, MapPin, MessageCircle, Pencil, Share2 } from 'lucide-react';
+import EclipseOrb from '@/components/common/EclipseOrb';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
-import { Grid, Camera, Users, Settings, MapPin, Calendar, Link as LinkIcon, Edit } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { getUser, posts } from '@/data';
+import { initialsOf, useCurrentUser } from '@/hooks/useCurrentUser';
+import { compactNumber, shareLink } from '@/lib/share';
 
-// Mock data for other users' profiles
-const mockUserProfile = {
-  id: '101',
-  name: 'Alex Stargazer',
-  username: 'alexstargazer',
-  avatar: 'https://i.pravatar.cc/150?img=3',
-  bio: 'Passionate astrophotographer and eclipse chaser. Traveled to 8 countries for celestial events. Canon EOS R5 + Celestron EdgeHD 8"',
-  location: 'Oregon, United States',
-  website: 'alexstargazer.com',
-  joined: 'January 2023',
-  stats: {
-    posts: 87,
-    followers: 1245,
-    following: 368
-  }
+type ProfileView = {
+  id: string;
+  name: string;
+  username: string;
+  avatar: string;
+  bio: string;
+  location: string;
+  website: string;
+  joined?: Date;
+  followers: number;
+  following: number;
 };
 
-// Mock data for user posts
-const userPosts = [
-  {
-    id: '1',
-    image: 'https://images.unsplash.com/photo-1579978683768-d0f4e8a7c7fc?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
-    likes: 284
-  },
-  {
-    id: '2',
-    image: 'https://images.unsplash.com/photo-1518066000714-58c45f1a2c0a?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
-    likes: 156
-  },
-  {
-    id: '3',
-    image: 'https://images.unsplash.com/photo-1464802686167-b939a6910659?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
-    likes: 428
-  },
-  {
-    id: '4',
-    image: 'https://images.unsplash.com/photo-1613174495872-c4718057500d?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
-    likes: 189
-  },
-  {
-    id: '5',
-    image: 'https://images.unsplash.com/photo-1605776502818-8d2103f63a25?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
-    likes: 312
-  },
-  {
-    id: '6',
-    image: 'https://images.unsplash.com/photo-1608178398319-48f814d0750c?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
-    likes: 247
-  }
-];
+const websiteHref = (site: string) => (/^https?:\/\//i.test(site) ? site : `https://${site}`);
+const websiteLabel = (site: string) => site.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+
+const Stat: React.FC<{ value: number; label: string }> = ({ value, label }) => (
+  <div>
+    <span className="font-display text-lg font-semibold tabular-nums">{compactNumber(value)}</span>{' '}
+    <span className="text-sm text-muted-foreground">{label}</span>
+  </div>
+);
 
 const Profile: React.FC = () => {
-  const [isFollowing, setIsFollowing] = useState(false);
-  const [currentUser, setCurrentUser] = useState<any>(null);
-  const [profileData, setProfileData] = useState<any>(null);
-  const [isCurrentUserProfile, setIsCurrentUserProfile] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
   const { id } = useParams();
-  const navigate = useNavigate();
-  
-  const DEFAULT_AVATAR = '/guest-avatar.svg';
+  const me = useCurrentUser();
+  const [following, setFollowing] = useState(false);
 
-  useEffect(() => {
-    const stored = localStorage.getItem('mockUser');
-    if (!stored) {
-      // guest mode
-      setIsCurrentUserProfile(true);
-      setProfileData({
-        id: 'guest',
-        name: 'Guest User',
-        username: 'guest',
-        avatar_url: DEFAULT_AVATAR,
-        bio: 'Welcome to Eclipsers',
-        location: '',
-        website: '',
-        created_at: new Date().toISOString(),
-        followers: 0,
-        following: 0,
-      });
-      setIsLoading(false);
-      return;
-    }
-    const user = JSON.parse(stored);
-    setCurrentUser(user);
-    if (!id || id === user.id) {
-      setIsCurrentUserProfile(true);
-      const storedProfile = localStorage.getItem('mockProfile');
-      if (storedProfile) {
-        const p = JSON.parse(storedProfile);
-        setProfileData({
-          id: user.id,
-          name: p.name || user.name,
-          username: p.username || user.username,
-          avatar_url: p.avatar_url || DEFAULT_AVATAR,
-          bio: p.bio || 'Tell others about yourself',
-          location: p.location || '',
-          website: p.website || '',
-          created_at: new Date().toISOString(),
-          followers: 0,
-          following: 0,
-        });
-      } else {
-        setProfileData({
-          id: user.id,
-          name: user.name,
-          username: user.username,
-          avatar_url: DEFAULT_AVATAR,
-          bio: 'Tell others about yourself',
-          location: '',
-          website: '',
-          created_at: new Date().toISOString(),
-          followers: 0,
-          following: 0,
-        });
-      }
-    } else {
-      setIsCurrentUserProfile(false);
-      setProfileData(mockUserProfile);
-    }
-    setIsLoading(false);
-  }, [id, navigate]);
-  
-  const toggleFollow = () => {
-    setIsFollowing(!isFollowing);
-  };
+  const isMe = !id || id === me.id;
+  const other = isMe ? undefined : getUser(id);
 
-  const handleEditProfile = () => {
-    navigate('/profile/edit');
-  };
-  
-  if (isLoading) {
+  if (!isMe && !other) {
     return (
-      <div className="container mx-auto px-4 py-8 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin h-8 w-8 border-4 border-eclipse-400 border-t-transparent rounded-full mx-auto mb-4"></div>
-          <p>Loading profile...</p>
-        </div>
+      <div className="mx-auto max-w-md py-24 text-center">
+        <h1 className="text-2xl font-bold">Profile not found</h1>
+        <p className="mt-2 text-muted-foreground">This eclipse chaser doesn't exist, or the link is wrong.</p>
+        <Button asChild className="mt-6">
+          <Link to="/">Back to feed</Link>
+        </Button>
       </div>
     );
   }
-  
+
+  const profile: ProfileView = other
+    ? { ...other, website: other.website ?? '' }
+    : { ...me, followers: 0, following: 0 };
+
+  const userPosts = posts.filter((p) => p.author.id === profile.id);
+  const places = [...new Set(userPosts.map((p) => p.location?.name).filter(Boolean))] as string[];
+  const cover = userPosts[0]?.image;
+
   return (
-    <div className="container mx-auto px-4">
-      {/* Profile header */}
-      <div className="eclipse-card p-6 mb-6">
-        <div className="flex flex-col md:flex-row">
-          {/* Avatar section */}
-          <div className="flex justify-center md:justify-start mb-6 md:mb-0">
-            <Avatar className="h-24 w-24 md:h-32 md:w-32 border-4 border-eclipse-700">
-              {profileData?.avatar_url ? (
-                <AvatarImage src={profileData.avatar_url} />
-              ) : (
-                <AvatarFallback className="bg-eclipse-600 text-lg">
-                  {profileData?.name?.charAt(0) || profileData?.username?.charAt(0) || '?'}
-                </AvatarFallback>
-              )}
-            </Avatar>
-          </div>
-          
-          {/* Profile info */}
-          <div className="md:ml-8 flex-grow">
-            <div className="flex flex-col md:flex-row md:items-center justify-between mb-4">
-              <div>
-                <h1 className="text-2xl font-display font-bold">
-                  {profileData?.name || 'New User'}
-                </h1>
-                <p className="text-eclipse-300">
-                  @{profileData?.username || 'username'}
-                </p>
-              </div>
-              
-              <div className="mt-4 md:mt-0 flex items-center space-x-3">
-                {isCurrentUserProfile ? (
-                  <Button 
-                    onClick={handleEditProfile}
-                    variant="secondary"
-                    className="border-eclipse-400 text-eclipse-400"
-                  >
-                    <Edit size={18} className="mr-2" />
-                    Edit Profile
-                  </Button>
-                ) : (
-                  <>
-                    <Button 
-                      onClick={toggleFollow}
-                      variant={isFollowing ? "outline" : "default"}
-                      className={isFollowing ? "border-eclipse-400 text-eclipse-400" : ""}
-                    >
-                      {isFollowing ? 'Following' : 'Follow'}
-                    </Button>
-                    <Button variant="outline">Message</Button>
-                  </>
-                )}
-                
-                {isCurrentUserProfile && (
-                  <Button variant="ghost" size="icon">
-                    <Settings size={20} />
-                  </Button>
-                )}
-              </div>
-            </div>
-            
-            {/* Bio and stats */}
-            <p className="mb-4">{profileData?.bio || 'No bio yet'}</p>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-y-2">
-              {profileData?.location && (
-                <div className="flex items-center">
-                  <MapPin size={16} className="mr-2 text-eclipse-400" />
-                  <span className="text-sm">{profileData.location}</span>
-                </div>
-              )}
-              
-              {profileData?.website && (
-                <div className="flex items-center">
-                  <LinkIcon size={16} className="mr-2 text-eclipse-400" />
-                  <a 
-                    href={`https://${profileData.website}`} 
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    className="text-sm text-eclipse-400 hover:underline"
-                  >
-                    {profileData.website}
-                  </a>
-                </div>
-              )}
-              
-              <div className="flex items-center">
-                <Calendar size={16} className="mr-2 text-eclipse-400" />
-                <span className="text-sm">
-                  Joined {new Date(profileData?.created_at).toLocaleDateString('en-US', {
-                    year: 'numeric',
-                    month: 'long'
-                  })}
-                </span>
-              </div>
-            </div>
-            
-            {/* Stats */}
-            <div className="flex space-x-6 mt-4">
-              <div className="text-center">
-                <p className="font-bold">{profileData?.stats?.posts || 0}</p>
-                <p className="text-sm text-eclipse-300">Posts</p>
-              </div>
-              
-              <div className="text-center">
-                <p className="font-bold">{profileData?.followers || 0}</p>
-                <p className="text-sm text-eclipse-300">Followers</p>
-              </div>
-              
-              <div className="text-center">
-                <p className="font-bold">{profileData?.following || 0}</p>
-                <p className="text-sm text-eclipse-300">Following</p>
-              </div>
-            </div>
+    <div className="mx-auto max-w-4xl">
+      {/* Cover */}
+      <div className="relative h-40 overflow-hidden rounded-3xl border border-white/[0.07] md:h-56">
+        <div className="absolute inset-0 bg-gradient-to-br from-eclipse-600/70 via-eclipse-800 to-corona/40" />
+        {cover && <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover opacity-40 mix-blend-luminosity" />}
+        <div className="absolute inset-0 bg-gradient-to-t from-background/80 to-transparent" />
+        <EclipseOrb className="absolute right-8 top-6 w-16 opacity-90 [--orb-blur:9px] md:right-12 md:top-10 md:w-24 md:[--orb-blur:12px]" />
+      </div>
+
+      {/* Identity */}
+      <section className="relative px-2 md:px-6">
+        <div className="-mt-12 flex flex-wrap items-end justify-between gap-4 md:-mt-16">
+          <Avatar className="h-24 w-24 ring-4 ring-background md:h-32 md:w-32">
+            <AvatarImage src={profile.avatar} alt="" className="object-cover" />
+            <AvatarFallback className="bg-eclipse-700 text-2xl">{initialsOf(profile.name)}</AvatarFallback>
+          </Avatar>
+          <div className="flex gap-2 pb-1">
+            {isMe ? (
+              <Button asChild variant="outline">
+                <Link to="/profile/edit">
+                  <Pencil /> Edit profile
+                </Link>
+              </Button>
+            ) : (
+              <Button
+                onClick={() => setFollowing(!following)}
+                variant={following ? 'outline' : 'default'}
+                aria-pressed={following}
+                className="min-w-[110px]"
+              >
+                {following ? 'Following' : 'Follow'}
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Share profile"
+              onClick={() => shareLink(`/profile/${profile.id}`, `${profile.name} on Eclipsers`)}
+            >
+              <Share2 />
+            </Button>
           </div>
         </div>
-      </div>
-      
-      {/* Content tabs */}
-      <Tabs defaultValue="posts">
-        <TabsList className="eclipse-card mb-6 w-full grid grid-cols-3">
-          <TabsTrigger value="posts" className="data-[state=active]:bg-eclipse-700">
-            <Grid size={18} className="mr-2" /> Posts
+
+        <div className="mt-4">
+          <h1 className="text-2xl font-bold md:text-3xl">{profile.name}</h1>
+          <p className="text-muted-foreground">@{profile.username}</p>
+        </div>
+
+        {profile.bio ? (
+          <p className="mt-3 max-w-2xl leading-relaxed text-foreground/90">{profile.bio}</p>
+        ) : (
+          isMe && (
+            <p className="mt-3 text-sm text-muted-foreground">
+              Add a bio so other chasers know who you are.{' '}
+              <Link to="/profile/edit" className="font-semibold text-primary hover:underline">
+                Edit profile
+              </Link>
+            </p>
+          )
+        )}
+
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-muted-foreground">
+          {profile.location && (
+            <span className="flex items-center gap-1.5">
+              <MapPin className="h-4 w-4 text-corona" /> {profile.location}
+            </span>
+          )}
+          {profile.website && (
+            <a
+              href={websiteHref(profile.website)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 text-primary hover:underline"
+            >
+              <LinkIcon className="h-4 w-4" /> {websiteLabel(profile.website)}
+            </a>
+          )}
+          {profile.joined && (
+            <span className="flex items-center gap-1.5">
+              <CalendarDays className="h-4 w-4" /> Joined{' '}
+              {profile.joined.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+            </span>
+          )}
+        </div>
+
+        <div className="mt-4 flex gap-6">
+          <Stat value={userPosts.length} label="posts" />
+          <Stat value={profile.followers + (following ? 1 : 0)} label="followers" />
+          <Stat value={profile.following} label="following" />
+        </div>
+      </section>
+
+      {/* Content */}
+      <Tabs defaultValue="posts" className="mt-8">
+        <TabsList className="w-full justify-start px-2 md:px-6">
+          <TabsTrigger value="posts">
+            <Camera className="h-4 w-4" /> Posts
           </TabsTrigger>
-          <TabsTrigger value="map" className="data-[state=active]:bg-eclipse-700">
-            <MapPin size={18} className="mr-2" /> Map
-          </TabsTrigger>
-          <TabsTrigger value="tagged" className="data-[state=active]:bg-eclipse-700">
-            <Users size={18} className="mr-2" /> Tagged
+          <TabsTrigger value="places">
+            <MapPin className="h-4 w-4" /> Places
           </TabsTrigger>
         </TabsList>
-        
-        {/* Posts Grid */}
+
         <TabsContent value="posts">
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-1 md:gap-4">
-            {userPosts.map(post => (
-              <div key={post.id} className="aspect-square relative group cursor-pointer">
-                <img 
-                  src={post.image} 
-                  alt={`Post ${post.id}`}
-                  className="w-full h-full object-cover rounded-md"
-                />
-                <div className="absolute inset-0 bg-eclipse-900/70 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center rounded-md">
-                  <div className="flex items-center">
-                    <Camera size={20} className="mr-2 text-white" />
-                    <span className="text-white font-medium">{post.likes}</span>
-                  </div>
-                </div>
+          {userPosts.length === 0 ? (
+            <div className="glass flex flex-col items-center px-6 py-16 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <Camera className="h-6 w-6" />
               </div>
-            ))}
-          </div>
-        </TabsContent>
-        
-        {/* Map View */}
-        <TabsContent value="map">
-          <div className="eclipse-card p-6 h-96 flex items-center justify-center">
-            <div className="text-center">
-              <MapPin size={48} className="mx-auto mb-4 text-eclipse-400" />
-              <h3 className="text-xl font-medium mb-2">Eclipse Locations</h3>
-              <p className="text-eclipse-300">
-                View all the places where {isCurrentUserProfile ? 'you have' : `${profileData?.name} has`} captured eclipse photos
+              <h2 className="mt-4 text-lg font-semibold">No sightings yet</h2>
+              <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+                {isMe
+                  ? 'When you share eclipse photos, they will show up here.'
+                  : `${profile.name} hasn't shared any sightings yet.`}
               </p>
+              {isMe && (
+                <Button asChild variant="outline" className="mt-5">
+                  <Link to="/calendar">See upcoming eclipses</Link>
+                </Button>
+              )}
             </div>
-          </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-1.5 md:gap-3">
+              {userPosts.map((post) => (
+                <Link
+                  key={post.id}
+                  to={`/post/${post.id}`}
+                  className="group relative aspect-square overflow-hidden rounded-lg md:rounded-2xl"
+                >
+                  <img
+                    src={post.image}
+                    alt={post.caption}
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center gap-5 bg-background/60 text-sm font-semibold opacity-0 backdrop-blur-[2px] transition-opacity duration-200 group-hover:opacity-100">
+                    <span className="flex items-center gap-1.5">
+                      <Heart className="h-4 w-4 fill-current" /> {compactNumber(post.likes)}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <MessageCircle className="h-4 w-4 fill-current" /> {post.comments}
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
         </TabsContent>
-        
-        {/* Tagged Photos */}
-        <TabsContent value="tagged">
-          <div className="eclipse-card p-6 h-96 flex items-center justify-center">
-            <div className="text-center">
-              <Users size={48} className="mx-auto mb-4 text-eclipse-400" />
-              <h3 className="text-xl font-medium mb-2">Tagged Photos</h3>
-              <p className="text-eclipse-300">
-                Photos where {isCurrentUserProfile ? 'you have' : `${profileData?.name} has`} been tagged will appear here
-              </p>
+
+        <TabsContent value="places">
+          {places.length === 0 ? (
+            <p className="glass py-12 text-center text-sm text-muted-foreground">No places yet.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {places.map((place) => (
+                <Link
+                  key={place}
+                  to="/map"
+                  className="glass glass-hover flex items-center gap-2 rounded-full px-4 py-2 text-sm"
+                >
+                  <MapPin className="h-4 w-4 text-corona" /> {place}
+                </Link>
+              ))}
             </div>
-          </div>
+          )}
         </TabsContent>
       </Tabs>
     </div>
   );
 };
 
-export default Profile;
+/** Remount per profile so follow state resets when navigating between profiles. */
+const ProfilePage: React.FC = () => {
+  const { id } = useParams();
+  return <Profile key={id ?? 'me'} />;
+};
+
+export default ProfilePage;

@@ -1,114 +1,91 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import PostCard from '@/components/post/PostCard';
-import { Button } from '@/components/ui/button';
-import { PlusCircle } from 'lucide-react';
-import { useIsMobile } from '@/hooks/use-mobile';
+import Composer from '@/components/home/Composer';
+import NextEclipseCard from '@/components/home/NextEclipseCard';
+import TrendingTags from '@/components/home/TrendingTags';
+import WhoToFollow from '@/components/home/WhoToFollow';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Link, useNavigate } from 'react-router-dom';
-
 import { posts } from '@/data';
 
+const PAGE_SIZE = 3;
+
+const PostSkeleton = () => (
+  <div className="glass space-y-3 p-4">
+    <div className="flex items-center gap-3">
+      <Skeleton className="h-10 w-10 rounded-full" />
+      <div className="flex-1 space-y-2">
+        <Skeleton className="h-3 w-1/3" />
+        <Skeleton className="h-3 w-1/4" />
+      </div>
+    </div>
+    <Skeleton className="aspect-[4/3] w-full rounded-xl" />
+    <Skeleton className="h-3 w-3/4" />
+  </div>
+);
+
 const Home: React.FC = () => {
-  const isMobile = useIsMobile();
-  const [visiblePosts, setVisiblePosts] = useState<number>(3);
-  const [loading, setLoading] = useState<boolean>(false);
-  const navigate = useNavigate();
-  
-  // Function to handle infinite scroll
-  const handleScroll = () => {
-    const scrollPosition = window.innerHeight + document.documentElement.scrollTop;
-    const scrollHeight = document.documentElement.offsetHeight;
-    
-    // Load more posts when user scrolls near the bottom
-    if (scrollHeight - scrollPosition < 500 && !loading && visiblePosts < posts.length) {
-      loadMorePosts();
-    }
-  };
-  
-  // Function to load more posts with a delay to simulate network request
-  const loadMorePosts = () => {
-    setLoading(true);
-    setTimeout(() => {
-      setVisiblePosts(prev => Math.min(prev + 2, posts.length));
-      setLoading(false);
-    }, 1000);
-  };
-  
-  // Set up scroll event listener
+  const [visible, setVisible] = useState(PAGE_SIZE);
+  const [loading, setLoading] = useState(false);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const hasMore = visible < posts.length;
+
+  // Infinite scroll: reveal the next page when the sentinel comes into view.
   useEffect(() => {
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [visiblePosts, loading]);
-  
-  const handleViewCalendar = () => {
-    navigate('/calendar');
-  };
-  
+    if (!hasMore || loading || !sentinel.current) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setLoading(true);
+        window.setTimeout(() => {
+          setVisible((v) => Math.min(v + PAGE_SIZE, posts.length));
+          setLoading(false);
+        }, 600);
+      },
+      { rootMargin: '400px' }
+    );
+    observer.observe(sentinel.current);
+    return () => observer.disconnect();
+  }, [hasMore, loading]);
+
   return (
-    <div className="container mx-auto px-4 md:px-0 pb-20">
-      <div className="flex flex-col md:flex-row">
-        {/* Main feed */}
-        <div className="w-full md:w-2/3 lg:w-1/2 md:mx-auto">
-          {posts.slice(0, visiblePosts).map((post, index) => (
-            <div 
-              key={post.id} 
-              className="mb-6"
-            >
-              <PostCard post={post} />
-            </div>
-          ))}
-          
-          {/* Loading indicator */}
-          {loading && (
-            <div className="space-y-6 animate-pulse mt-4">
-              <Skeleton className="w-full h-64" />
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-3/4" />
-              </div>
-            </div>
-          )}
-        </div>
-        
-        {/* Sidebar - only on desktop */}
-        {!isMobile && (
-          <div className="hidden md:block md:w-1/3 lg:w-1/4 ml-8">
-            <div className="eclipse-card p-4 sticky top-24">
-              <h3 className="text-lg font-display font-medium mb-4">Upcoming Eclipses</h3>
-              <div className="space-y-3 mb-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-medium">Lunar Eclipse</p>
-                    <p className="text-sm text-eclipse-300">Sept 18, 2024</p>
-                  </div>
-                  <span className="text-xs px-2 py-1 rounded-full bg-eclipse-700 text-eclipse-300">
-                    In 163 days
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-medium">Solar Eclipse</p>
-                    <p className="text-sm text-eclipse-300">Oct 2, 2024</p>
-                  </div>
-                  <span className="text-xs px-2 py-1 rounded-full bg-eclipse-700 text-eclipse-300">
-                    In 177 days
-                  </span>
-                </div>
-              </div>
-              <Button className="w-full" variant="outline" onClick={handleViewCalendar}>View Calendar</Button>
-            </div>
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="mx-auto w-full max-w-[600px] space-y-5">
+        <header className="hidden items-end justify-between md:flex">
+          <div>
+            <p className="eyebrow">Your feed</p>
+            <h1 className="mt-1 text-3xl font-bold">Latest sightings</h1>
           </div>
+        </header>
+
+        <Composer />
+
+        {/* On small screens the right rail is hidden, so surface the countdown here. */}
+        <NextEclipseCard className="lg:hidden" />
+
+        {posts.slice(0, visible).map((post, i) => (
+          <PostCard key={post.id} post={post} index={i} />
+        ))}
+
+        {loading && <PostSkeleton />}
+        <div ref={sentinel} aria-hidden="true" />
+
+        {!hasMore && (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            You're all caught up. Clear skies! ✦
+          </p>
         )}
       </div>
-      
-      {/* Floating action button for creating post - mobile only */}
-      {isMobile && (
-        <div className="fixed bottom-8 right-8">
-          <Button size="icon" className="h-14 w-14 rounded-full bg-eclipse-400 hover:bg-eclipse-500 shadow-lg">
-            <PlusCircle size={24} />
-          </Button>
+
+      <aside className="hidden lg:block">
+        <div className="sticky top-8 space-y-5">
+          <NextEclipseCard />
+          <WhoToFollow />
+          <TrendingTags />
+          <p className="px-2 text-xs text-muted-foreground/70">
+            Eclipse times are approximate (UTC). Always use certified solar filters.
+          </p>
         </div>
-      )}
+      </aside>
     </div>
   );
 };

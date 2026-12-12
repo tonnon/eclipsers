@@ -1,22 +1,31 @@
-
-import React, { useState } from 'react';
-import { Heart, Send, Reply } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { formatDistanceToNowStrict } from 'date-fns';
+import { Heart, SendHorizontal } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { initialsOf, useCurrentUser } from '@/hooks/useCurrentUser';
 import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
 
-// Mock data for comments
-const mockComments = [
+type Author = { id: string; name: string; avatar: string };
+
+interface Reply {
+  id: string;
+  author: Author;
+  content: string;
+  createdAt: Date;
+  likes: number;
+  liked: boolean;
+}
+
+interface Comment extends Reply {
+  postId: string;
+  replies: Reply[];
+}
+
+const mockComments: Comment[] = [
   {
     id: '1',
     postId: '1',
-    author: {
-      id: '201',
-      name: 'Emma Sky',
-      avatar: 'https://i.pravatar.cc/150?img=49',
-    },
+    author: { id: '201', name: 'Emma Sky', avatar: 'https://i.pravatar.cc/150?img=49' },
     content: 'This is absolutely stunning! What camera setup did you use?',
     createdAt: new Date('2024-04-09T08:23:00'),
     likes: 12,
@@ -26,11 +35,7 @@ const mockComments = [
   {
     id: '2',
     postId: '1',
-    author: {
-      id: '202',
-      name: 'John Nova',
-      avatar: 'https://i.pravatar.cc/150?img=12',
-    },
+    author: { id: '202', name: 'John Nova', avatar: 'https://i.pravatar.cc/150?img=12' },
     content: 'The diamond ring effect is my favorite part of solar eclipses. Great capture!',
     createdAt: new Date('2024-04-09T09:45:00'),
     likes: 8,
@@ -38,26 +43,18 @@ const mockComments = [
     replies: [
       {
         id: 'r1',
-        author: {
-          id: '101',
-          name: 'Alex Stargazer',
-          avatar: 'https://i.pravatar.cc/150?img=3',
-        },
+        author: { id: '101', name: 'Alex Stargazer', avatar: 'https://i.pravatar.cc/150?img=3' },
         content: 'Thanks! It was the highlight for me too!',
         createdAt: new Date('2024-04-09T10:15:00'),
         likes: 3,
         liked: false,
-      }
+      },
     ],
   },
   {
     id: '3',
     postId: '1',
-    author: {
-      id: '203',
-      name: 'Luna Cosmos',
-      avatar: 'https://i.pravatar.cc/150?img=32',
-    },
+    author: { id: '203', name: 'Luna Cosmos', avatar: 'https://i.pravatar.cc/150?img=32' },
     content: 'I missed this one! Thanks for sharing such a clear photo of the event.',
     createdAt: new Date('2024-04-09T11:17:00'),
     likes: 5,
@@ -67,11 +64,7 @@ const mockComments = [
   {
     id: '4',
     postId: '2',
-    author: {
-      id: '204',
-      name: 'Stella Night',
-      avatar: 'https://i.pravatar.cc/150?img=25',
-    },
+    author: { id: '204', name: 'Stella Night', avatar: 'https://i.pravatar.cc/150?img=25' },
     content: 'The Blood Moon is such a spectacular event. Your photo really captures the essence of it!',
     createdAt: new Date('2024-04-03T14:22:00'),
     likes: 19,
@@ -81,286 +74,179 @@ const mockComments = [
   {
     id: '5',
     postId: '3',
-    author: {
-      id: '205',
-      name: 'Orion Belt',
-      avatar: 'https://i.pravatar.cc/150?img=60',
-    },
+    author: { id: '205', name: 'Orion Belt', avatar: 'https://i.pravatar.cc/150?img=60' },
     content: 'Those crescent shadows are such an interesting phenomenon. Great photo!',
     createdAt: new Date('2024-03-26T16:45:00'),
     likes: 14,
     liked: false,
     replies: [],
-  }
+  },
 ];
 
 interface CommentSectionProps {
   postId: string;
+  /** Rendered at the top of the scrollable list (e.g. the post caption). */
+  intro?: React.ReactNode;
+  /** Rendered between the list and the input (e.g. like/share actions). */
+  actions?: React.ReactNode;
+  inputRef?: React.RefObject<HTMLInputElement>;
 }
 
-interface Reply {
-  id: string;
-  author: {
-    id: string;
-    name: string;
-    avatar: string;
-  };
-  content: string;
-  createdAt: Date;
-  likes: number;
-  liked: boolean;
-}
+const toggleLike = <T extends Reply>(item: T): T => ({
+  ...item,
+  liked: !item.liked,
+  likes: item.liked ? item.likes - 1 : item.likes + 1,
+});
 
-interface Comment {
-  id: string;
-  postId: string;
-  author: {
-    id: string;
-    name: string;
-    avatar: string;
-  };
-  content: string;
-  createdAt: Date;
-  likes: number;
-  liked: boolean;
-  replies: Reply[];
-}
+const ago = (date: Date) => formatDistanceToNowStrict(date, { addSuffix: false });
 
-const CommentSection: React.FC<CommentSectionProps> = ({ postId }) => {
-  const [newComment, setNewComment] = useState('');
-  const [comments, setComments] = useState<Comment[]>(() => 
-    mockComments.filter(comment => comment.postId === postId)
-  );
-  const [replyingTo, setReplyingTo] = useState<string | null>(null);
-  const [replyContent, setReplyContent] = useState('');
+const CommentRow: React.FC<{
+  item: Reply;
+  small?: boolean;
+  onLike: () => void;
+  onReply?: () => void;
+}> = ({ item, small, onLike, onReply }) => (
+  <div className="flex gap-3">
+    <Avatar className={cn('ring-1 ring-white/10', small ? 'h-7 w-7' : 'h-9 w-9')}>
+      <AvatarImage src={item.author.avatar} alt="" className="object-cover" />
+      <AvatarFallback className="text-[10px]">{initialsOf(item.author.name)}</AvatarFallback>
+    </Avatar>
+    <div className="min-w-0 flex-1">
+      <p className={cn('leading-snug', small ? 'text-[13px]' : 'text-sm')}>
+        <span className="mr-1.5 font-semibold">{item.author.name}</span>
+        <span className="text-foreground/85">{item.content}</span>
+      </p>
+      <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
+        <span>{ago(item.createdAt)}</span>
+        {item.likes > 0 && <span>{item.likes} {item.likes === 1 ? 'like' : 'likes'}</span>}
+        {onReply && (
+          <button type="button" onClick={onReply} className="font-semibold hover:text-foreground">
+            Reply
+          </button>
+        )}
+      </div>
+    </div>
+    <button
+      type="button"
+      onClick={onLike}
+      aria-label={item.liked ? 'Unlike comment' : 'Like comment'}
+      aria-pressed={item.liked}
+      className={cn(
+        'mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground',
+        item.liked && 'text-corona hover:text-corona'
+      )}
+    >
+      <Heart className={cn('h-3.5 w-3.5', item.liked && 'fill-current')} />
+    </button>
+  </div>
+);
 
-  // Buscar avatar e nome do usuário igual Navbar
-  const DEFAULT_AVATAR = '/guest-avatar.svg';
-  let avatarUrl = DEFAULT_AVATAR;
-  let userName = 'Guest User';
-  const stored = typeof window !== 'undefined' ? localStorage.getItem('mockUser') : null;
-  if (stored) {
-    try {
-      const user = JSON.parse(stored);
-      avatarUrl = user.avatar_url || DEFAULT_AVATAR;
-      userName = user.name || user.username || 'Guest User';
-    } catch {}
-  }
+const CommentSection: React.FC<CommentSectionProps> = ({ postId, intro, actions, inputRef }) => {
+  const user = useCurrentUser();
+  const [comments, setComments] = useState<Comment[]>(() => mockComments.filter((c) => c.postId === postId));
+  const [draft, setDraft] = useState('');
+  const [replyingTo, setReplyingTo] = useState<Comment | null>(null);
+  const localInput = useRef<HTMLInputElement>(null);
+  const input = inputRef ?? localInput;
 
-  const handleAddComment = () => {
-    if (!newComment.trim()) return;
+  const me: Author = { id: user.id, name: user.name, avatar: user.avatar };
 
-    const comment = {
-      id: `new-${Date.now()}`,
-      postId,
-      author: {
-        id: 'current-user',
-        name: userName,
-        avatar: avatarUrl,
-      },
-      content: newComment,
-      createdAt: new Date(),
-      likes: 0,
-      liked: false,
-      replies: [],
-    };
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const content = draft.trim();
+    if (!content) return;
+    const base = { id: `new-${Date.now()}`, author: me, content, createdAt: new Date(), likes: 0, liked: false };
 
-    setComments(prev => [comment, ...prev]);
-    setNewComment('');
-  };
-  
-  const handleLikeComment = (commentId: string) => {
-    setComments(prev => 
-      prev.map(comment => {
-        if (comment.id === commentId) {
-          return {
-            ...comment,
-            liked: !comment.liked,
-            likes: comment.liked ? comment.likes - 1 : comment.likes + 1
-          };
-        }
-        return comment;
-      })
-    );
-  };
-
-  const handleReply = (commentId: string) => {
-    setReplyingTo(commentId);
-  };
-  
-  const handleAddReply = (commentId: string) => {
-    if (!replyContent.trim()) {
-      setReplyingTo(null);
-      return;
+    if (replyingTo) {
+      setComments((prev) =>
+        prev.map((c) => (c.id === replyingTo.id ? { ...c, replies: [...c.replies, base] } : c))
+      );
+    } else {
+      setComments((prev) => [...prev, { ...base, postId, replies: [] }]);
     }
-    
-    const reply = {
-      id: `reply-${Date.now()}`,
-      author: {
-        id: 'current-user',
-        name: 'Current User',
-        avatar: 'https://i.pravatar.cc/150?img=1',
-      },
-      content: replyContent,
-      createdAt: new Date(),
-      likes: 0,
-      liked: false,
-    };
-    
-    setComments(prev => 
-      prev.map(comment => {
-        if (comment.id === commentId) {
-          return {
-            ...comment,
-            replies: [...comment.replies, reply]
-          };
-        }
-        return comment;
-      })
-    );
-    
-    setReplyContent('');
+    setDraft('');
     setReplyingTo(null);
   };
 
-  const handleCancelReply = () => {
-    setReplyingTo(null);
-    setReplyContent('');
+  const startReply = (comment: Comment) => {
+    setReplyingTo(comment);
+    input.current?.focus();
   };
-  
+
   return (
     <>
-      {/* Comments list - scrollable area */}
-      <div className="flex-1 overflow-y-auto p-4">
-        {comments.map(comment => (
-          <div key={comment.id} className="mb-6">
-            <div className="flex">
-              <Avatar className="mr-3 h-8 w-8">
-                <AvatarImage src={comment.author.avatar} />
-                <AvatarFallback>{comment.author.name.charAt(0)}</AvatarFallback>
-              </Avatar>
-              <div className="flex-1">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <span className="font-medium mr-2">{comment.author.name}</span>
-                    <span className="text-sm text-eclipse-100">{comment.content}</span>
-                  </div>
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    className={cn(
-                      "h-6 w-6 text-eclipse-300 hover:bg-transparent !bg-transparent", 
-                      comment.liked && "text-eclipse-orange"
-                    )}
-                    onClick={() => handleLikeComment(comment.id)}
-                  >
-                    <Heart size={14} fill={comment.liked ? "currentColor" : "none"} />
-                  </Button>
-                </div>
-                <div className="flex mt-1 text-xs text-eclipse-400 space-x-3">
-                  <span>{format(comment.createdAt, 'MMM d')}</span>
-                  <span>{comment.likes} likes</span>
-                  <button 
-                    className="hover:text-eclipse-100"
-                    onClick={() => handleReply(comment.id)}
-                  >
-                    Reply
-                  </button>
-                </div>
-                
-                {/* Display replies */}
-                {comment.replies.length > 0 && (
-                  <div className="ml-4 mt-2 space-y-3">
-                    {comment.replies.map(reply => (
-                      <div key={reply.id} className="flex">
-                        <Avatar className="mr-2 h-6 w-6">
-                          <AvatarImage src={reply.author.avatar} />
-                          <AvatarFallback>{reply.author.name.charAt(0)}</AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <div className="flex items-center">
-                            <span className="font-medium mr-2 text-sm">{reply.author.name}</span>
-                            <span className="text-xs text-eclipse-100">{reply.content}</span>
-                          </div>
-                          <div className="flex mt-0.5 text-xs text-eclipse-400 space-x-2">
-                            <span>{format(reply.createdAt, 'MMM d')}</span>
-                            <span>{reply.likes} likes</span>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                
-                {/* Reply input */}
-                {replyingTo === comment.id && (
-                  <div className="mt-2 flex flex-col space-y-2">
-                    <div className="flex items-center">
-                      <Avatar className="mr-2 h-6 w-6">
-                        <AvatarImage src="https://i.pravatar.cc/150?img=1" />
-                        <AvatarFallback>CU</AvatarFallback>
-                      </Avatar>
-                      <Input 
-                        placeholder={`Reply to ${comment.author.name}...`}
-                        value={replyContent}
-                        onChange={(e) => setReplyContent(e.target.value)}
-                        className="text-xs h-8 flex-1"
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            handleAddReply(comment.id);
-                          }
-                        }}
-                      />
-                    </div>
-                    <div className="flex justify-end space-x-2">
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        className="h-7 text-xs" 
-                        onClick={handleCancelReply}
-                      >
-                        Cancel
-                      </Button>
-                      <Button 
-                        size="sm" 
-                        className="h-7 text-xs"
-                        onClick={() => handleAddReply(comment.id)}
-                        disabled={!replyContent.trim()}
-                      >
-                        Reply
-                      </Button>
-                    </div>
-                  </div>
-                )}
+      <div className="flex-1 space-y-5 overflow-y-auto p-5">
+        {intro}
+        {comments.length === 0 && (
+          <p className="py-8 text-center text-sm text-muted-foreground">No comments yet. Start the conversation.</p>
+        )}
+        {comments.map((comment) => (
+          <div key={comment.id} className="space-y-3">
+            <CommentRow
+              item={comment}
+              onLike={() => setComments((prev) => prev.map((c) => (c.id === comment.id ? toggleLike(c) : c)))}
+              onReply={() => startReply(comment)}
+            />
+            {comment.replies.length > 0 && (
+              <div className="ml-12 space-y-3 border-l border-white/[0.07] pl-4">
+                {comment.replies.map((reply) => (
+                  <CommentRow
+                    key={reply.id}
+                    item={reply}
+                    small
+                    onLike={() =>
+                      setComments((prev) =>
+                        prev.map((c) =>
+                          c.id === comment.id
+                            ? { ...c, replies: c.replies.map((r) => (r.id === reply.id ? toggleLike(r) : r)) }
+                            : c
+                        )
+                      )
+                    }
+                  />
+                ))}
               </div>
-            </div>
+            )}
           </div>
         ))}
       </div>
-      
-      {/* Add comment section */}
-      <div className="border-t p-3 flex items-center">
-        <Input 
-          placeholder="Add a comment..." 
-          value={newComment}
-          onChange={(e) => setNewComment(e.target.value)}
-          className="border-0 focus-visible:ring-0 flex-1 text-white"
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              handleAddComment();
-            }
-          }}
-        />
-        <Button 
-          variant="ghost" 
-          size="icon" 
-          className="text-eclipse-400 hover:text-eclipse-blue"
-          onClick={handleAddComment}
-          disabled={!newComment.trim()}
-        >
-          <Send size={18} />
-        </Button>
-      </div>
+
+      {actions}
+
+      <form onSubmit={submit} className="border-t border-white/[0.06] p-3">
+        {replyingTo && (
+          <div className="mb-2 flex items-center justify-between rounded-lg bg-white/[0.04] px-3 py-1.5 text-xs text-muted-foreground">
+            <span>
+              Replying to <span className="font-semibold text-foreground">{replyingTo.author.name}</span>
+            </span>
+            <button type="button" onClick={() => setReplyingTo(null)} className="font-semibold hover:text-foreground">
+              Cancel
+            </button>
+          </div>
+        )}
+        <div className="flex items-center gap-2">
+          <Avatar className="h-8 w-8 ring-1 ring-white/10">
+            <AvatarImage src={user.avatar} alt="" className="object-cover" />
+            <AvatarFallback className="text-[10px]">{initialsOf(user.name)}</AvatarFallback>
+          </Avatar>
+          <input
+            ref={input}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder={replyingTo ? `Reply to ${replyingTo.author.name}…` : 'Add a comment…'}
+            aria-label="Write a comment"
+            className="h-10 flex-1 rounded-full border border-white/[0.07] bg-white/[0.03] px-4 text-sm placeholder:text-muted-foreground/70 focus:border-primary/50 focus:outline-none focus:ring-4 focus:ring-primary/10"
+          />
+          <button
+            type="submit"
+            disabled={!draft.trim()}
+            aria-label="Post comment"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground transition-all hover:brightness-110 disabled:bg-white/[0.06] disabled:text-muted-foreground"
+          >
+            <SendHorizontal className="h-4 w-4" />
+          </button>
+        </div>
+      </form>
     </>
   );
 };

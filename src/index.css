@@ -1,71 +1,47 @@
-
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Eclipsers design tokens.
+ * The app is dark-only: deep space background, violet as the primary
+ * colour and a warm "corona" orange used sparingly for highlights.
+ */
 @layer base {
   :root {
-    --background: 253 32% 49.6%;
-    --foreground: 0 0% 100%;
-    
-    --card: 0 0% 100%;
-    --card-foreground: 20 14.3% 4.1%;
-    
-    --popover: 0 0% 100%;
-    --popover-foreground: 20 14.3% 4.1%;
-    
-    --primary: 252 84.5% 67.8%;
-    --primary-foreground: 355.7 100% 97.3%;
-    
-    --secondary: 60 4.8% 95.9%;
-    --secondary-foreground: 24 9.8% 10%;
-    
-    --muted: 60 4.8% 95.9%;
-    --muted-foreground: 25 5.3% 44.7%;
-    
-    --accent: 60 4.8% 95.9%;
-    --accent-foreground: 24 9.8% 10%;
-    
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 60 9.1% 97.8%;
-    
-    --border: 20 5.9% 90%;
-    --input: 20 5.9% 90%;
-    --ring: 252 84.5% 67.8%;
-    
-    --radius: 0.75rem;
-  }
+    --background: 250 33% 4%;
+    --foreground: 240 25% 96%;
 
-  .dark {
-    --background: 260 59% 7%;
-    --foreground: 60 9.1% 97.8%;
-    
-    --card: 260 50% 5%;
-    --card-foreground: 60 9.1% 97.8%;
-    
-    --popover: 260 45% 6%;
-    --popover-foreground: 60 9.1% 97.8%;
-    
-    --primary: 252 84.5% 67.8%;
-    --primary-foreground: 355.7 100% 97.3%;
-    
-    --secondary: 260 38% 15%;
-    --secondary-foreground: 60 9.1% 97.8%;
-    
-    --muted: 260 38% 15%;
-    --muted-foreground: 24 5.4% 63.9%;
-    
-    --accent: 260 38% 15%;
-    --accent-foreground: 60 9.1% 97.8%;
-    
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 60 9.1% 97.8%;
-    
-    --border: 260 38% 15%;
-    --input: 260 38% 15%;
-    --ring: 252 84.5% 67.8%;
+    --card: 250 28% 7%;
+    --card-foreground: 240 25% 96%;
+
+    --popover: 250 28% 8%;
+    --popover-foreground: 240 25% 96%;
+
+    --primary: 252 86% 70%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 250 22% 12%;
+    --secondary-foreground: 240 25% 96%;
+
+    --muted: 250 20% 11%;
+    --muted-foreground: 245 14% 64%;
+
+    --accent: 250 22% 13%;
+    --accent-foreground: 240 25% 96%;
+
+    --destructive: 0 78% 62%;
+    --destructive-foreground: 0 0% 100%;
+
+    --corona: 18 100% 66%;
+
+    --border: 250 22% 14%;
+    --input: 250 22% 16%;
+    --ring: 252 86% 70%;
+
+    --radius: 1rem;
+
+    color-scheme: dark;
   }
 }
 
@@ -74,45 +50,237 @@
     @apply border-border;
   }
 
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
-    @apply bg-eclipse-900 text-foreground;
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-display tracking-tight;
+  }
+
+  ::selection {
+    @apply bg-primary/40 text-white;
+  }
+
+  /* Slim, unobtrusive scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
   }
 }
 
 @layer components {
-  .eclipse-card {
-    @apply bg-eclipse-800/80 backdrop-blur-md border border-eclipse-700/30 rounded-xl shadow-lg shadow-eclipse-700/10;
+  /* Frosted glass surface used for every panel */
+  .glass {
+    @apply rounded-2xl border border-white/[0.07] bg-card/60 backdrop-blur-xl;
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.04),
+      0 20px 40px -24px rgb(0 0 0 / 0.6);
   }
 
-  .eclipse-glow {
-    @apply relative before:absolute before:inset-0 before:bg-eclipse-glow before:opacity-75 before:rounded-xl;
-  }
-  
-  .nav-link {
-    @apply text-eclipse-200 hover:text-white transition-colors duration-200;
-  }
-  
-  .btn-primary {
-    @apply bg-eclipse-400 hover:bg-eclipse-500 text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium;
-  }
-  
-  .btn-secondary {
-    @apply bg-eclipse-700 hover:bg-eclipse-600 text-eclipse-200 px-4 py-2 rounded-lg transition-colors duration-200 font-medium;
+  .glass-hover {
+    @apply transition-colors duration-200 hover:border-white/[0.12] hover:bg-card/80;
   }
 
-  .star {
-    @apply absolute rounded-full bg-white;
+  /* Small uppercase section label */
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground;
+  }
+
+  /* Brand gradient text: violet → corona */
+  .text-corona {
+    @apply bg-gradient-to-r from-eclipse-200 via-primary to-corona bg-clip-text text-transparent;
+  }
+
+  .hashtag {
+    @apply font-medium text-eclipse-300 transition-colors hover:text-eclipse-200;
+  }
+
+  /* ---------- Eclipse orb: the signature visual ---------- */
+  .eclipse-orb {
+    position: relative;
+    aspect-ratio: 1;
+    border-radius: 9999px;
+    isolation: isolate;
+  }
+  .eclipse-orb::before {
+    /* rotating corona */
+    content: "";
+    position: absolute;
+    inset: -18%;
+    border-radius: inherit;
+    background: conic-gradient(
+      from 0deg,
+      hsl(var(--corona) / 0.0),
+      hsl(var(--corona) / 0.85),
+      hsl(var(--primary) / 0.6),
+      hsl(var(--corona) / 0.0) 45%,
+      hsl(var(--primary) / 0.55),
+      hsl(var(--corona) / 0.8),
+      hsl(var(--corona) / 0.0)
+    );
+    filter: blur(var(--orb-blur, 14px));
+    z-index: -2;
+    animation: orb-spin 18s linear infinite;
+  }
+  .eclipse-orb::after {
+    /* the moon */
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(circle at 35% 30%, #16131f, #050409 70%);
+    box-shadow:
+      0 0 0 1px rgb(255 214 190 / 0.55),
+      0 0 18px 2px hsl(var(--corona) / 0.55),
+      inset 0 0 20px rgb(0 0 0 / 0.9);
+    z-index: -1;
+  }
+
+  /* Segmented control (map/list, upcoming/past …) */
+  .segmented {
+    @apply inline-flex items-center gap-1 rounded-full border border-white/[0.07] bg-white/[0.03] p-1;
+  }
+  .segmented > button {
+    @apply inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-muted-foreground transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
+  }
+  .segmented > button[aria-pressed="true"] {
+    @apply bg-white/[0.09] text-foreground shadow-sm;
+  }
+  .segmented > button:not([aria-pressed="true"]):hover {
+    @apply text-foreground;
   }
 }
 
-/* Starry background effect */
-.stars-container {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -1;
-  overflow: hidden;
+@keyframes orb-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ---------- Background ---------- */
+.space-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
   pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(60rem 40rem at 85% -10%, hsl(252 80% 45% / 0.18), transparent 60%),
+    radial-gradient(50rem 35rem at -10% 110%, hsl(18 100% 55% / 0.08), transparent 60%),
+    radial-gradient(40rem 30rem at 40% 50%, hsl(265 70% 30% / 0.10), transparent 70%),
+    hsl(var(--background));
+}
+.space-backdrop .star {
+  position: absolute;
+  border-radius: 9999px;
+  background: white;
+  animation: twinkle var(--d, 5s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+@keyframes twinkle {
+  0%, 100% { opacity: var(--o, 0.6); }
+  50% { opacity: calc(var(--o, 0.6) * 0.3); }
+}
+
+/* ---------- Like burst on double-tap ---------- */
+@keyframes heart-pop {
+  0% { transform: scale(0.2); opacity: 0; }
+  15% { transform: scale(1.2); opacity: 1; }
+  30% { transform: scale(0.95); }
+  45%, 80% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.1); opacity: 0; }
+}
+.animate-heart-pop {
+  animation: heart-pop 0.9s ease-out forwards;
+}
+
+/* ---------- Leaflet dark theme ---------- */
+.leaflet-container {
+  background: hsl(var(--background)) !important;
+  font-family: inherit !important;
+}
+/* OpenStreetMap tiles recoloured to a violet-tinted dark theme (markers are unaffected). */
+.leaflet-tile-pane {
+  filter: invert(1) hue-rotate(200deg) brightness(0.72) contrast(1.15) saturate(0.45);
+}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: hsl(var(--popover)) !important;
+  color: hsl(var(--popover-foreground)) !important;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  box-shadow: 0 20px 40px -12px rgb(0 0 0 / 0.7) !important;
+}
+.leaflet-popup-content-wrapper {
+  border-radius: 1rem !important;
+  padding: 0 !important;
+  overflow: hidden;
+}
+.leaflet-popup-content {
+  margin: 0 !important;
+  width: 220px !important;
+}
+.leaflet-container a.leaflet-popup-close-button {
+  color: white !important;
+  top: 6px !important;
+  right: 6px !important;
+}
+.leaflet-control-zoom a {
+  background: hsl(var(--popover)) !important;
+  color: hsl(var(--foreground)) !important;
+  border-color: rgb(255 255 255 / 0.08) !important;
+}
+.leaflet-control-zoom {
+  border: 1px solid rgb(255 255 255 / 0.08) !important;
+  border-radius: 0.75rem !important;
+  overflow: hidden;
+}
+.leaflet-control-attribution {
+  background: rgb(8 7 13 / 0.7) !important;
+  color: hsl(var(--muted-foreground)) !important;
+}
+.leaflet-control-attribution a {
+  color: hsl(var(--primary)) !important;
+}
+
+.sighting-marker {
+  background: transparent;
+  border: 0;
+}
+.sighting-marker span {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+}
+.sighting-marker .dot {
+  inset: 6px;
+  background: hsl(var(--corona));
+  box-shadow: 0 0 0 3px rgb(8 7 13), 0 0 16px 4px hsl(var(--corona) / 0.7);
+}
+.sighting-marker .ring {
+  border: 2px solid hsl(var(--corona) / 0.7);
+  animation: marker-pulse 2.4s ease-out infinite;
+}
+.sighting-marker.is-active .dot {
+  background: hsl(var(--primary));
+  box-shadow: 0 0 0 3px rgb(8 7 13), 0 0 22px 6px hsl(var(--primary) / 0.8);
+}
+.sighting-marker.is-active .ring {
+  border-color: hsl(var(--primary) / 0.8);
+}
+@keyframes marker-pulse {
+  0% { transform: scale(0.6); opacity: 1; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

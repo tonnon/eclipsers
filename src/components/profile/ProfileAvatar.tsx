@@ -1,9 +1,9 @@
-
 import React, { useRef } from 'react';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
 import { Camera } from 'lucide-react';
 import { toast } from 'sonner';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { DEFAULT_AVATAR, initialsOf } from '@/hooks/useCurrentUser';
 
 interface ProfileAvatarProps {
   avatarUrl: string | null;
@@ -12,65 +12,47 @@ interface ProfileAvatarProps {
   onUpload: (file: File) => Promise<void>;
 }
 
-const ProfileAvatar: React.FC<ProfileAvatarProps> = ({
-  avatarUrl,
-  name,
-  username,
-  onUpload
-}) => {
+const MAX_BYTES = 2 * 1024 * 1024;
+
+const ProfileAvatar: React.FC<ProfileAvatarProps> = ({ avatarUrl, name, username, onUpload }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleButtonClick = () => {
-    fileInputRef.current?.click();
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please choose an image file');
+    } else if (file.size > MAX_BYTES) {
+      toast.error('Image must be 2 MB or smaller');
+    } else {
+      await onUpload(file);
+    }
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-    
-    const file = files[0];
-    
-    // Validate file type
-    if (!file.type.startsWith('image/')) {
-      toast.error('Please upload an image file');
-      return;
-    }
-    
-    // Validate file size (max 2MB)
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error('Image size should not exceed 2MB');
-      return;
-    }
-    
-    try {
-      await onUpload(file);
-    } catch (error) {
-      console.error('Error uploading avatar:', error);
-      toast.error('Failed to upload avatar');
-    } finally {
-      // Reset the input
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-    }
-  };
-  
   return (
-    <div className="flex flex-col items-center space-y-4">
-      <Avatar className="h-24 w-24 border-4 border-eclipse-700">
-        <AvatarImage src={avatarUrl || '/guest-avatar.svg'} alt={`${name || username}'s avatar`} />
-        <AvatarFallback className="bg-eclipse-600 text-lg">
-          {name?.charAt(0) || username?.charAt(0) || '?'}
-        </AvatarFallback>
-      </Avatar>
-      <Button 
-        variant="default" 
-        onClick={handleButtonClick}
-        className="flex items-center"
+    <div className="flex items-center gap-5">
+      <button
+        type="button"
+        onClick={() => fileInputRef.current?.click()}
+        className="group relative rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label="Change avatar"
       >
-        <Camera size={16} className="mr-2" />
-        Change Avatar
-      </Button>
+        <Avatar className="h-24 w-24 ring-4 ring-white/10">
+          <AvatarImage src={avatarUrl || DEFAULT_AVATAR} alt="" className="object-cover" />
+          <AvatarFallback className="bg-eclipse-700 text-xl">{initialsOf(name || username || '?')}</AvatarFallback>
+        </Avatar>
+        <span className="absolute inset-0 flex items-center justify-center rounded-full bg-background/60 opacity-0 transition-opacity group-hover:opacity-100">
+          <Camera className="h-6 w-6" />
+        </span>
+      </button>
+      <div>
+        <p className="font-semibold">Profile photo</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">PNG or JPG, up to 2 MB.</p>
+        <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => fileInputRef.current?.click()}>
+          <Camera /> Upload new
+        </Button>
+      </div>
       <input
         type="file"
         ref={fileInputRef}

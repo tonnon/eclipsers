@@ -1,26 +1,30 @@
-
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ProfileFormData } from '@/components/profile/ProfileForm';
 
+const readAsDataUrl = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+
+/**
+ * Loads the picked image into the form as a data URL, so it survives a reload
+ * once saved. Nothing is persisted until the user clicks "Save changes".
+ */
 export const useAvatarUpload = (setFormData: React.Dispatch<React.SetStateAction<ProfileFormData>>) => {
   const [isUploading, setIsUploading] = useState(false);
 
   const handleAvatarUpload = async (file: File) => {
     try {
       setIsUploading(true);
-      toast.info('Uploading avatar...');
-      const objectUrl = URL.createObjectURL(file);
-      setFormData(prev => ({ ...prev, avatar_url: objectUrl }));
-      const existing = JSON.parse(localStorage.getItem('mockProfile') || '{}');
-      localStorage.setItem('mockProfile', JSON.stringify({
-        ...existing,
-        avatar_url: objectUrl,
-      }));
-      toast.success('Avatar updated successfully');
+      const dataUrl = await readAsDataUrl(file);
+      setFormData((prev) => ({ ...prev, avatar_url: dataUrl }));
     } catch (error) {
-      console.error('Error uploading avatar:', error);
-      toast.error('Failed to upload avatar');
+      console.error('Error reading avatar:', error);
+      toast.error('Failed to load image');
     } finally {
       setIsUploading(false);
     }
@@ -28,6 +32,6 @@ export const useAvatarUpload = (setFormData: React.Dispatch<React.SetStateAction
 
   return {
     isUploading,
-    handleAvatarUpload
+    handleAvatarUpload,
   };
 };
